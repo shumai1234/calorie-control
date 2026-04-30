@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>カロリー家計簿</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- 角が丸くて優しい印象のフォント（Google Fonts） -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chart.js 読み込み -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- マテリアルアイコン -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+</head>
+
+<body>
+    <!-- ==========================================
+         1. 初期設定ウィザード（初回のみ表示）
+         ========================================== -->
+    <div id="setup-wizard" class="container">
+        <h1>ようこそ！<br>カロリー家計簿へ</h1>
+        <p>まずはあなたの「基礎代謝」を計算しましょう。<br>（ここで入力したデータはブラウザ内にのみ保存されます）</p>
+
+        <div class="form-group">
+            <label>性別</label>
+            <select id="gender">
+                <option value="male">男性</option>
+                <option value="female">女性</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>年齢 (歳)</label>
+            <input type="number" id="age" min="0" placeholder="例: 30">
+        </div>
+        <div class="form-group">
+            <label>身長 (cm)</label>
+            <input type="number" id="height" min="0" placeholder="例: 170">
+        </div>
+        <div class="form-group">
+            <label>体重 (kg)</label>
+            <input type="number" id="weight" min="0" placeholder="例: 65">
+        </div>
+        <button id="calculate-bmr-btn">計算して始める</button>
+    </div>
+
+    <!-- ==========================================
+         2. メインアプリ（ボトムナビゲーション付き）
+         ========================================== -->
+    <div id="main-dashboard" class="container hidden app-container">
+        
+        <!-- 各ページを表示するエリア（スクロール可能） -->
+        <div class="content-area">
+            
+            <!-- ---------------------------------
+                 ページ1: 入力フォームとサマリー
+                 --------------------------------- -->
+            <div id="page-input" class="page active">
+                <header>
+                    <h1 style="display: flex; justify-content: center; align-items: center; gap: 5px;">
+                        <span class="material-icons-round">edit</span> 今日の記録
+                    </h1>
+                    <div class="bmr-display">
+                        <span class="material-icons-round">local_fire_department</span> 1日の基礎代謝: <span id="display-bmr">0</span> kcal
+                    </div>
+                </header>
+
+                <!-- 収支サマリー -->
+                <section class="summary-section">
+                    <div class="card in-card">
+                        <h3><span class="material-icons-round">restaurant</span> 摂取 (IN)</h3>
+                        <p id="total-in">0 <span class="unit">kcal</span></p>
+                    </div>
+                    <div class="card out-card">
+                        <h3><span class="material-icons-round">directions_run</span> 燃焼 (OUT)</h3>
+                        <p id="total-out">0 <span class="unit">kcal</span></p>
+                    </div>
+                </section>
+
+                <section class="summary-section">
+                    <div class="card balance-card">
+                        <h3><span class="material-icons-round">account_balance_wallet</span> 今日の収支</h3>
+                        <p id="total-balance">0 <span class="unit">kcal</span></p>
+                    </div>
+                </section>
+
+                <!-- 入力フォーム -->
+                <div class="form-container">
+                    <h2 class="section-title">新しく記録する</h2>
+                    <form id="record-form">
+                        <div class="form-row">
+                            <div class="form-group half">
+                                <label>タイプ</label>
+                                <select id="record-type">
+                                    <option value="in">摂取 (IN)</option>
+                                    <option value="out">燃焼 (OUT)</option>
+                                </select>
+                            </div>
+                            <div class="form-group half">
+                                <label>日付</label>
+                                <input type="date" id="record-date" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>カテゴリー</label>
+                            <select id="record-category" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>カロリー (kcal)</label>
+                            <input type="number" id="record-calories" min="1" placeholder="例: 500" required>
+                        </div>
+                        <div class="form-group">
+                            <label>メモ (任意)</label>
+                            <input type="text" id="record-memo" placeholder="例: カレーライス">
+                        </div>
+                        <button type="submit" class="submit-btn">
+                            <span class="material-icons-round">add_circle</span> 記録を追加
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ---------------------------------
+                 ページ2: カレンダー
+                 --------------------------------- -->
+            <div id="page-calendar" class="page hidden">
+                <header>
+                    <h1>カレンダー</h1>
+                </header>
+                <div class="calendar-container">
+                    <div class="calendar-header">
+                        <button id="prev-month" class="icon-btn"><span class="material-icons-round">chevron_left</span></button>
+                        <h2 id="calendar-month-year">YYYY年 MM月</h2>
+                        <button id="next-month" class="icon-btn"><span class="material-icons-round">chevron_right</span></button>
+                    </div>
+                    <div class="calendar-grid-header">
+                        <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+                    </div>
+                    <div id="calendar-grid" class="calendar-grid">
+                        <!-- JSで動的にカレンダーが生成されます -->
+                    </div>
+                </div>
+                
+                <!-- 選択した日の詳細記録リスト -->
+                <div class="day-details">
+                    <h3 id="selected-date-title">選択した日の記録</h3>
+                    <div id="day-records-list">
+                        <!-- JSで動的に記録リストが生成されます -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ---------------------------------
+                 ページ3: グラフ (円グラフ)
+                 --------------------------------- -->
+            <div id="page-chart" class="page hidden">
+                <header>
+                    <h1>カロリー分析</h1>
+                </header>
+                
+                <div class="chart-controls">
+                    <input type="date" id="chart-date">
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="calorie-chart"></canvas>
+                </div>
+                
+                <div id="chart-balance-card-container" class="chart-balance-card">
+                    <h3>⚖️ この日の収支</h3>
+                    <p id="chart-total-balance">0 <span class="unit">kcal</span></p>
+                </div>
+                
+                <div class="chart-summary">
+                    <p>基礎代謝を含めた１日の総消費カロリーと、摂取カロリーの割合です。<br>摂取が燃焼を上回らないように心がけましょう。</p>
+                </div>
+                
+                <!-- 設定のやり直しボタン（おまけ） -->
+                <div class="settings-area">
+                    <button id="reset-btn" class="outline-btn">
+                        <span class="material-icons-round">settings_backup_restore</span> 全データをリセットする
+                    </button>
+                </div>
+            </div>
+
+        </div> <!-- content-area end -->
+
+        <!-- ---------------------------------
+             ボトムナビゲーションバー
+             --------------------------------- -->
+        <nav class="bottom-nav">
+            <button class="nav-item active" data-target="page-input">
+                <span class="material-icons-round">edit</span>
+                <span>入力</span>
+            </button>
+            <button class="nav-item" data-target="page-calendar">
+                <span class="material-icons-round">calendar_month</span>
+                <span>カレンダー</span>
+            </button>
+            <button class="nav-item" data-target="page-chart">
+                <span class="material-icons-round">pie_chart</span>
+                <span>グラフ</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- JavaScript 読み込み -->
+    <script src="script.js"></script>
+</body>
+
+</html>
